@@ -1,6 +1,6 @@
 import { createRng } from "./rng.js";
 
-export function generateStudents(count, seed) {
+export function generateStudents(count, destinationIds, seed) {
   const rng = createRng(seed);
   const students = [];
 
@@ -12,10 +12,19 @@ export function generateStudents(count, seed) {
       englishTest,
       englishScore: generateEnglishScore(rng, englishTest),
       studentLifeScore: generateLifeScore(rng),
+      wishes: generateWishes(rng, destinationIds),
     });
   }
 
   return students;
+}
+
+function generateWishes(rng, destinationIds) {
+  const shuffled = rng.shuffle(destinationIds);
+  return shuffled.slice(0, 5).map((destinationId, i) => ({
+    rank: i + 1,
+    destinationId,
+  }));
 }
 
 function generateGpa(rng) {
