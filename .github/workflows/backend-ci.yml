@@ -5,6 +5,10 @@ on:
     branches: [dev, main]
     paths:
       - "backend/**"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
 
 jobs:
   lint-and-test:
