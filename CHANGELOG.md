@@ -12,3 +12,6 @@ Record notable project changes here. Versions follow semantic versioning.
 - GitHub issue and pull request templates.
 - Frontend app shell: student and admin sidebars, page header, routes with
   placeholder pages, AlignUI tokens and base components.
+- Frontend screens with sample data: catalogue (world map and list view with
+  shared filters), university page, my wishes, my result, allocation rules and
+  simulations.
