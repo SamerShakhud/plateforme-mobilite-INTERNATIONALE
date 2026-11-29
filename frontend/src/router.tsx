@@ -4,6 +4,7 @@ import { AppLayout } from '@/layouts/AppLayout'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 
+// Each screen is loaded when its route is first visited.
 export const router = createBrowserRouter([
   {
     element: <AppLayout />,
@@ -13,16 +14,14 @@ export const router = createBrowserRouter([
       // Student
       {
         path: 'catalogue',
-        element: (
-          <PlaceholderPage
-            title="Explore destinations"
-            description="Partner universities on 6 continents. Pick up to 5 ranked wishes before 15 March."
-          />
-        ),
+        lazy: () => import('@/pages/CataloguePage').then((m) => ({ Component: m.CataloguePage })),
       },
-      { path: 'destinations/:id', element: <PlaceholderPage title="Destination" /> },
-      { path: 'wishes', element: <PlaceholderPage title="My wishes" /> },
-      { path: 'result', element: <PlaceholderPage title="My result" /> },
+      {
+        path: 'destinations/:id',
+        lazy: () => import('@/pages/DestinationPage').then((m) => ({ Component: m.DestinationPage })),
+      },
+      { path: 'wishes', lazy: () => import('@/pages/WishesPage').then((m) => ({ Component: m.WishesPage })) },
+      { path: 'result', lazy: () => import('@/pages/ResultPage').then((m) => ({ Component: m.ResultPage })) },
       { path: 'accessibility', element: <PlaceholderPage title="Accessibility" /> },
       { path: 'help', element: <PlaceholderPage title="Help" /> },
 
@@ -31,9 +30,15 @@ export const router = createBrowserRouter([
         path: 'admin',
         children: [
           { index: true, element: <Navigate to="/admin/rules" replace /> },
-          { path: 'rules', element: <PlaceholderPage title="Allocation rules" /> },
+          {
+            path: 'rules',
+            lazy: () => import('@/pages/admin/RulesPage').then((m) => ({ Component: m.RulesPage })),
+          },
           { path: 'criteria', element: <PlaceholderPage title="Criteria" /> },
-          { path: 'simulations', element: <PlaceholderPage title="Simulations" /> },
+          {
+            path: 'simulations',
+            lazy: () => import('@/pages/admin/SimulationsPage').then((m) => ({ Component: m.SimulationsPage })),
+          },
           { path: 'statistics', element: <PlaceholderPage title="Statistics" /> },
           { path: 'students', element: <PlaceholderPage title="Students" /> },
           { path: 'destinations', element: <PlaceholderPage title="Destinations" /> },
