@@ -18,6 +18,20 @@ npm run dev
 
 The app runs on http://localhost:5173.
 
+## API
+
+The frontend calls the backend under `/api`, following
+[docs/api-contract.md](../docs/api-contract.md). The types are in
+`src/api/types.ts` and the fetch helper in `src/api/client.ts`.
+
+- In development, Vite forwards `/api` to the backend on http://localhost:3000.
+  Start it with `npm run dev` in `backend/`.
+- In production, the host has to forward `/api` to the deployed backend in the
+  same way, so the session cookie stays on one domain.
+
+When a page fails to load its data, the error page replaces it and offers to
+try again. A thin bar at the top of the window shows while a page is loading.
+
 ## Scripts
 
 | Command             | Description                              |

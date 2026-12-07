@@ -1,7 +1,7 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { RiCloseLine, RiMenuLine } from '@remixicon/react'
 import { useEffect, useRef, useState } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Outlet, useLocation, useNavigation } from 'react-router'
 
 import logoUrl from '@/assets/logo-placeholder.svg'
 import { Sidebar } from '@/components/layout/Sidebar'
@@ -12,19 +12,19 @@ const DESKTOP_QUERY = '(min-width: 64rem)'
 
 export function AppLayout() {
   const { pathname } = useLocation()
+  const navigation = useNavigation()
+  const isLoading = navigation.state === 'loading'
   const role: Role = pathname.startsWith('/admin') ? 'admin' : 'student'
   const [drawerOpen, setDrawerOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
   const lastPathname = useRef(pathname)
 
-  // Focus the new page's title after navigating, so screen readers start there.
   useEffect(() => {
     if (lastPathname.current === pathname) return
     lastPathname.current = pathname
     mainRef.current?.querySelector<HTMLElement>('h1')?.focus()
   }, [pathname])
 
-  // The drawer only exists on small screens.
   useEffect(() => {
     const media = window.matchMedia(DESKTOP_QUERY)
     const onChange = () => {
@@ -36,6 +36,8 @@ export function AppLayout() {
 
   return (
     <div className="flex min-h-dvh bg-bg-white-0">
+      {isLoading && <div aria-hidden className="fixed inset-x-0 top-0 z-50 h-0.5 animate-pulse bg-primary-base" />}
+
       <a
         href="#main"
         className="sr-only z-50 rounded-lg bg-bg-white-0 px-3 py-2 text-label-sm text-text-strong-950 shadow-regular-md focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -79,7 +81,7 @@ export function AppLayout() {
           </Dialog.Portal>
         </Dialog.Root>
 
-        <main id="main" ref={mainRef} tabIndex={-1} className="flex-1 outline-none">
+        <main id="main" ref={mainRef} tabIndex={-1} aria-busy={isLoading} className="flex-1 outline-none">
           <Outlet />
         </main>
       </div>
