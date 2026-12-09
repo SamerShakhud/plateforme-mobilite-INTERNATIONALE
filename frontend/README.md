@@ -32,6 +32,21 @@ The frontend calls the backend under `/api`, following
 When a page fails to load its data, the error page replaces it and offers to
 try again. A thin bar at the top of the window shows while a page is loading.
 
+## Signing in
+
+`/login` sends the email and password to `POST /api/auth/login`. The backend
+answers with the user and sets the session cookie. The user is kept in
+`localStorage` to know the role and show the name in the sidebar; the cookie is
+what actually grants access.
+
+- Every page except `/login` needs a signed in user, otherwise it redirects to
+  `/login` and comes back after signing in.
+- Students only see student pages and admins only see `/admin` pages. Opening the
+  other side's page redirects to their own home page.
+- If the backend answers 401, the session has ended: the stored user is cleared
+  and the page offers to sign in again.
+- The sign out button in the sidebar calls `POST /api/auth/logout`.
+
 ## Scripts
 
 | Command             | Description                              |
@@ -57,6 +72,8 @@ src/
     catalogue/  world map, destinations table, filters
     layout/     sidebar, page header, navigation config
     ui/         AlignUI components
+  api/          API types, fetch helper and endpoint calls
+  auth/         stored user, route guards, login and logout actions
   context/      wishes state
   data/         sample data, replaced by the API later
   hooks/
@@ -73,7 +90,3 @@ reload.
 The world map is `src/assets/world-map.svg`, an equirectangular projection, so a
 destination's pin is placed from its longitude and latitude. Catalogue filters
 and the map or list view are stored in the URL.
-
-Routes starting with `/admin` show the admin sidebar. There is no login yet, the
-profile card at the bottom of the sidebar switches between the student and admin
-demos.

@@ -1,11 +1,11 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { RiCloseLine, RiMenuLine } from '@remixicon/react'
 import { useEffect, useRef, useState } from 'react'
-import { Outlet, useLocation, useNavigation } from 'react-router'
+import { Outlet, useLoaderData, useLocation, useNavigation } from 'react-router'
 
 import logoUrl from '@/assets/logo-placeholder.svg'
+import type { appLoader } from '@/auth/routes'
 import { Sidebar } from '@/components/layout/Sidebar'
-import type { Role } from '@/components/layout/navigation'
 import * as CompactButton from '@/components/ui/compact-button'
 
 const DESKTOP_QUERY = '(min-width: 64rem)'
@@ -14,7 +14,7 @@ export function AppLayout() {
   const { pathname } = useLocation()
   const navigation = useNavigation()
   const isLoading = navigation.state === 'loading'
-  const role: Role = pathname.startsWith('/admin') ? 'admin' : 'student'
+  const user = useLoaderData<typeof appLoader>()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const mainRef = useRef<HTMLElement>(null)
   const lastPathname = useRef(pathname)
@@ -45,7 +45,7 @@ export function AppLayout() {
         Skip to main content
       </a>
 
-      <Sidebar role={role} className="sticky top-0 hidden lg:flex" />
+      <Sidebar user={user} className="sticky top-0 hidden lg:flex" />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -66,7 +66,7 @@ export function AppLayout() {
               className="fixed inset-y-0 left-0 z-40 flex lg:hidden"
             >
               <Dialog.Title className="sr-only">Navigation</Dialog.Title>
-              <Sidebar role={role} onNavigate={() => setDrawerOpen(false)} />
+              <Sidebar user={user} onNavigate={() => setDrawerOpen(false)} />
               <Dialog.Close asChild>
                 <CompactButton.Root
                   variant="white"
