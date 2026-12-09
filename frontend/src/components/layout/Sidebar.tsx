@@ -1,23 +1,24 @@
-import { RiArrowRightSLine } from '@remixicon/react'
+import { RiLogoutBoxRLine } from '@remixicon/react'
 import { useId } from 'react'
-import { Link, NavLink } from 'react-router'
+import { Form, NavLink } from 'react-router'
 
-import avatarUrl from '@/assets/avatar-placeholder.png'
+import type { User } from '@/api/types'
 import logoUrl from '@/assets/logo-placeholder.svg'
 import * as Avatar from '@/components/ui/avatar'
+import * as CompactButton from '@/components/ui/compact-button'
 import { cn } from '@/utils/cn'
 
-import { NAVIGATION, type NavItem, type Role } from './navigation'
+import { NAVIGATION, type NavItem } from './navigation'
 
 type SidebarProps = {
-  role: Role
+  user: User
   className?: string
   onNavigate?: () => void
 }
 
-export function Sidebar({ role, className, onNavigate }: SidebarProps) {
-  const { sections, profile } = NAVIGATION[role]
-  const [main, ...others] = sections
+export function Sidebar({ user, className, onNavigate }: SidebarProps) {
+  const [main, ...others] = NAVIGATION[user.role]
+  const fullName = `${user.firstName} ${user.lastName}`
 
   return (
     <aside
@@ -27,7 +28,6 @@ export function Sidebar({ role, className, onNavigate }: SidebarProps) {
         className,
       )}
     >
-      {/* Header */}
       <div className="relative p-3">
         <div className="flex items-center gap-3 rounded-10 p-3">
           <img src={logoUrl} alt="" width={40} height={40} className="size-10 shrink-0" />
@@ -39,7 +39,6 @@ export function Sidebar({ role, className, onNavigate }: SidebarProps) {
         <div aria-hidden className="absolute inset-x-5 bottom-0 h-px bg-stroke-soft-200" />
       </div>
 
-      {/* Content */}
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pt-5 pb-4">
         <NavGroup label={main.label} items={main.items} onNavigate={onNavigate} />
         <div className="flex flex-1 flex-col gap-1.5">
@@ -57,26 +56,23 @@ export function Sidebar({ role, className, onNavigate }: SidebarProps) {
         </div>
       </div>
 
-      {/* No login yet: the profile card switches between the student and admin demos. */}
       <div className="relative p-3">
         <div aria-hidden className="absolute inset-x-5 top-0 h-px bg-stroke-soft-200" />
-        <Link
-          to={profile.switchTo}
-          onClick={onNavigate}
-          aria-label={`${profile.name}, ${profile.caption}. ${profile.switchLabel}`}
-          className="group flex items-center gap-3 rounded-10 p-3 transition-colors duration-200 hover:bg-bg-weak-50"
-        >
-          <Avatar.Root size="40" color="blue">
-            <Avatar.Image src={avatarUrl} alt="" />
+        <div className="flex items-center gap-3 rounded-10 p-3">
+          <Avatar.Root size="40" color="blue" aria-hidden>
+            {user.firstName.charAt(0)}
+            {user.lastName.charAt(0)}
           </Avatar.Root>
-          <span className="min-w-0 flex-1">
-            <span className="block text-label-sm text-text-strong-950">{profile.name}</span>
-            <span className="mt-1 block text-paragraph-xs text-text-sub-600">{profile.caption}</span>
-          </span>
-          <span className="flex size-6 items-center justify-center rounded-md text-text-sub-600 group-hover:text-text-strong-950">
-            <RiArrowRightSLine aria-hidden className="size-5" />
-          </span>
-        </Link>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-label-sm text-text-strong-950">{fullName}</p>
+            <p className="mt-1 truncate text-paragraph-xs text-text-sub-600">{user.email}</p>
+          </div>
+          <Form method="post" action="/logout" onSubmit={onNavigate}>
+            <CompactButton.Root type="submit" variant="ghost" size="large" aria-label="Sign out" title="Sign out">
+              <CompactButton.Icon as={RiLogoutBoxRLine} />
+            </CompactButton.Root>
+          </Form>
+        </div>
       </div>
     </aside>
   )

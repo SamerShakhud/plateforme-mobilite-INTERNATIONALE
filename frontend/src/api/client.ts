@@ -1,4 +1,6 @@
 const BASE_PATH = '/api'
+const GATEWAY_ERRORS = new Set([502, 503, 504])
+const UNREACHABLE_MESSAGE = 'The server could not be reached. Check your connection and try again.'
 
 export class ApiError extends Error {
   readonly status: number
@@ -30,8 +32,10 @@ async function request<T>(path: string, { method = 'GET', body, signal }: Reques
     })
   } catch (error) {
     if (signal?.aborted) throw error
-    throw new ApiError(0, 'The server could not be reached. Check your connection and try again.')
+    throw new ApiError(0, UNREACHABLE_MESSAGE)
   }
+
+  if (GATEWAY_ERRORS.has(response.status)) throw new ApiError(0, UNREACHABLE_MESSAGE)
 
   const payload: unknown = await response.json().catch(() => null)
 

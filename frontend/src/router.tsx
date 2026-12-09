@@ -1,5 +1,6 @@
-import { createBrowserRouter, Navigate } from 'react-router'
+import { createBrowserRouter, Navigate, redirect } from 'react-router'
 
+import { appLoader, homeLoader, loginAction, loginLoader, logoutAction, roleLoader } from '@/auth/routes'
 import { AppLayout } from '@/layouts/AppLayout'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
@@ -7,27 +8,41 @@ import { RouteErrorPage } from '@/pages/RouteErrorPage'
 
 export const router = createBrowserRouter([
   {
+    path: 'login',
+    loader: loginLoader,
+    action: loginAction,
+    lazy: () => import('@/pages/LoginPage').then((m) => ({ Component: m.LoginPage })),
+  },
+  { path: 'logout', action: logoutAction, loader: () => redirect('/') },
+  {
+    id: 'app',
+    loader: appLoader,
     element: <AppLayout />,
     children: [
       {
         errorElement: <RouteErrorPage />,
         children: [
-          { index: true, element: <Navigate to="/catalogue" replace /> },
+          { index: true, loader: homeLoader },
           {
-            path: 'catalogue',
-            lazy: () => import('@/pages/CataloguePage').then((m) => ({ Component: m.CataloguePage })),
+            loader: roleLoader('student'),
+            children: [
+              {
+                path: 'catalogue',
+                lazy: () => import('@/pages/CataloguePage').then((m) => ({ Component: m.CataloguePage })),
+              },
+              {
+                path: 'destinations/:id',
+                lazy: () => import('@/pages/DestinationPage').then((m) => ({ Component: m.DestinationPage })),
+              },
+              { path: 'wishes', lazy: () => import('@/pages/WishesPage').then((m) => ({ Component: m.WishesPage })) },
+              { path: 'result', lazy: () => import('@/pages/ResultPage').then((m) => ({ Component: m.ResultPage })) },
+              { path: 'accessibility', element: <PlaceholderPage title="Accessibility" /> },
+              { path: 'help', element: <PlaceholderPage title="Help" /> },
+            ],
           },
-          {
-            path: 'destinations/:id',
-            lazy: () => import('@/pages/DestinationPage').then((m) => ({ Component: m.DestinationPage })),
-          },
-          { path: 'wishes', lazy: () => import('@/pages/WishesPage').then((m) => ({ Component: m.WishesPage })) },
-          { path: 'result', lazy: () => import('@/pages/ResultPage').then((m) => ({ Component: m.ResultPage })) },
-          { path: 'accessibility', element: <PlaceholderPage title="Accessibility" /> },
-          { path: 'help', element: <PlaceholderPage title="Help" /> },
-
           {
             path: 'admin',
+            loader: roleLoader('admin'),
             children: [
               { index: true, element: <Navigate to="/admin/rules" replace /> },
               {
@@ -46,7 +61,6 @@ export const router = createBrowserRouter([
               { path: 'help', element: <PlaceholderPage title="Help" /> },
             ],
           },
-
           { path: '*', element: <NotFoundPage /> },
         ],
       },
