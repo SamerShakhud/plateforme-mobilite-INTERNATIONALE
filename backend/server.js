@@ -1,5 +1,6 @@
 import express from "express";
 import session from "express-session";
+import authRoutes from "./src/auth/routes.js";
 
 const app = express();
 const port = 3000;
@@ -18,6 +19,8 @@ app.use(
     },
   }),
 );
+
+app.use("/auth", authRoutes);
 
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
