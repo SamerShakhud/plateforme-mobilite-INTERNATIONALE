@@ -1,6 +1,7 @@
 import { Router } from "express";
 import pool from "../db.js";
 import { requireAdmin, requireOwnerOrAdmin } from "../auth/middleware.js";
+import { isPositiveInt } from "../validation.js";
 
 const router = Router();
 
@@ -62,6 +63,14 @@ router.put("/:id/wishes", requireOwnerOrAdmin, async (req, res) => {
 
   if (!Array.isArray(wishes) || wishes.length === 0 || wishes.length > 5) {
     return res.status(400).json({ error: "Wishes must be an array of 1 to 5 items" });
+  }
+
+  for (const wish of wishes) {
+    if (!isPositiveInt(wish.destinationId) || !isPositiveInt(wish.rank) || wish.rank > 5) {
+      return res
+        .status(400)
+        .json({ error: "Each wish needs a valid destinationId and rank (1-5)" });
+    }
   }
 
   try {

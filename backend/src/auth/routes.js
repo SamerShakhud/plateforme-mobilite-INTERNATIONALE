@@ -1,14 +1,21 @@
 import { Router } from "express";
 import pool from "../db.js";
 import { hashPassword, comparePassword } from "./passwords.js";
+import { isValidEmail, isNonEmptyString } from "../validation.js";
 
 const router = Router();
 
 router.post("/register", async (req, res) => {
   const { email, password, firstName, lastName, role } = req.body;
 
-  if (!email || !password || !firstName || !lastName) {
-    return res.status(400).json({ error: "Missing required fields" });
+  if (!isValidEmail(email)) {
+    return res.status(400).json({ error: "Invalid email" });
+  }
+  if (!isNonEmptyString(password) || password.length < 8) {
+    return res.status(400).json({ error: "Password must be at least 8 characters" });
+  }
+  if (!isNonEmptyString(firstName) || !isNonEmptyString(lastName)) {
+    return res.status(400).json({ error: "First name and last name required" });
   }
 
   const userRole = role === "admin" ? "admin" : "student";
@@ -47,8 +54,8 @@ router.post("/register", async (req, res) => {
 router.post("/login", async (req, res) => {
   const { email, password } = req.body;
 
-  if (!email || !password) {
-    return res.status(400).json({ error: "Email and password required" });
+  if (!isValidEmail(email) || !isNonEmptyString(password)) {
+    return res.status(400).json({ error: "Valid email and password required" });
   }
 
   try {
