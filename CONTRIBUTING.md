@@ -10,8 +10,9 @@
 5. Have the other contributor review it. Address feedback and pass required checks.
 6. Merge into `dev`. Only `dev` merges into `main` after review.
 
-`main` is protected: requires a passing `lint-and-test` CI check, at least one
-approving review, and no direct pushes.
+`main` is protected: requires passing `lint-and-test` (backend) and
+`lint-and-build` (frontend) CI checks, at least one approving review, and no
+direct pushes.
 
 ## Conventions
 
@@ -31,6 +32,11 @@ cd backend
 npm install
 ```
 
+```bash
+cd frontend
+npm install
+```
+
 ## Running locally
 
 ```bash
@@ -40,9 +46,18 @@ npm run dev
 
 Server starts on `http://localhost:3000`.
 
+```bash
+cd frontend
+npm run dev
+```
+
+The app starts on `http://localhost:5173` and forwards `/api` to the backend.
+
 ## Checks
 
-Run before pushing:
+Run before pushing, in the folder you changed.
+
+Backend:
 
 ```bash
 cd backend
@@ -57,7 +72,17 @@ To auto-fix formatting:
 npx prettier --write .
 ```
 
-CI runs these automatically on PRs to `dev` and `main` when backend files change.
+Frontend:
+
+```bash
+cd frontend
+npm run lint       # oxlint
+npm run typecheck  # TypeScript
+npm run build      # Vite
+```
+
+CI runs the backend checks on PRs to `dev` and `main` when backend files change,
+and the frontend checks on every PR to `dev` and `main`.
 
 State check results in the pull request. Mark checks that were not run explicitly;
 do not report unimplemented tests as passing.
