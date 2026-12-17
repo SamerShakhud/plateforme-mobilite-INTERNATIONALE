@@ -1,6 +1,6 @@
 # API Contract
 
-Base path: `/api`
+Base URL: `http://localhost:3000`
 
 All responses use JSON. Errors return `{ "error": "message" }` with an appropriate HTTP status.
 
@@ -10,30 +10,67 @@ Authenticated routes require a session cookie. Unauthorized requests get 401. St
 
 ## Auth
 
-### POST /api/auth/login
+### POST /auth/register
 
 ```json
 // Request
-{ "email": "student@school.edu", "password": "secret" }
+{
+  "email": "student@school.edu",
+  "password": "secret123",
+  "firstName": "Alice",
+  "lastName": "Durand",
+  "role": "student"
+}
 
-// Response 200
-{ "user": { "id": 1, "email": "student@school.edu", "role": "student", "firstName": "Alice", "lastName": "Durand" } }
+// Response 201
+{ "id": 1, "email": "student@school.edu", "role": "student", "firstName": "Alice", "lastName": "Durand" }
+
+// Response 400
+{ "error": "Invalid email" }
+{ "error": "Password must be at least 8 characters" }
+{ "error": "First name and last name required" }
+
+// Response 409
+{ "error": "Email already in use" }
 ```
 
-### POST /api/auth/logout
+### POST /auth/login
+
+```json
+// Request
+{ "email": "student@school.edu", "password": "secret123" }
+
+// Response 200
+{ "id": 1, "email": "student@school.edu", "role": "student", "firstName": "Alice", "lastName": "Durand" }
+
+// Response 401
+{ "error": "Invalid email or password" }
+```
+
+### POST /auth/logout
 
 ```json
 // Response 200
-{ "message": "logged out" }
+{ "message": "Logged out" }
+```
+
+### GET /auth/me
+
+```json
+// Response 200
+{ "id": 1, "email": "student@school.edu", "role": "student" }
+
+// Response 401
+{ "error": "Not authenticated" }
 ```
 
 ---
 
-## Destinations (public)
+## Destinations (authenticated)
 
-### GET /api/destinations
+### GET /destinations
 
-Returns all destinations. Supports query params: `continent`, `language`, `maxCost`.
+Returns all destinations ordered by name.
 
 ```json
 // Response 200
@@ -50,12 +87,14 @@ Returns all destinations. Supports query params: `continent`, `language`, `maxCo
     "photoUrl": "/photos/tokyo.jpg",
     "photoCredit": "Author Name, CC BY 4.0",
     "description": "...",
-    "coordinates": { "lat": 35.6762, "lng": 139.6503 }
+    "createdAt": "2025-11-01T10:00:00.000Z"
   }
 ]
 ```
 
-### GET /api/destinations/:id
+### GET /destinations/:id
+
+Returns one destination with its admission requirements.
 
 ```json
 // Response 200
@@ -71,89 +110,103 @@ Returns all destinations. Supports query params: `continent`, `language`, `maxCo
   "photoUrl": "/photos/tokyo.jpg",
   "photoCredit": "Author Name, CC BY 4.0",
   "description": "...",
-  "coordinates": { "lat": 35.6762, "lng": 139.6503 },
-  "requirements": {
-    "english_score": 785,
-    "gpa": 3.0
-  }
-}
-```
-
----
-
-## Student wishes (student only)
-
-### GET /api/wishes
-
-Returns the current student's wishes.
-
-```json
-// Response 200
-[
-  { "rank": 1, "destinationId": 3 },
-  { "rank": 2, "destinationId": 7 },
-  { "rank": 3, "destinationId": 1 }
-]
-```
-
-### PUT /api/wishes
-
-Replaces all wishes at once. Must be 1-5 items, unique destinations, sequential ranks starting at 1.
-
-```json
-// Request
-[
-  { "rank": 1, "destinationId": 3 },
-  { "rank": 2, "destinationId": 7 },
-  { "rank": 3, "destinationId": 1 }
-]
-
-// Response 200
-{ "message": "wishes saved", "count": 3 }
-
-// Response 400
-{ "error": "duplicate destination id" }
-```
-
----
-
-## Student results (student only)
-
-### GET /api/results
-
-Returns the student's latest allocation result if one exists.
-
-```json
-// Response 200
-{
-  "runId": 12,
-  "algorithm": "gale-shapley",
-  "destination": {
-    "id": 3,
-    "name": "ETH Zurich"
-  },
-  "assignedRank": 1,
-  "explanation": "Assigned to wish 1: met all requirements, ranked 2nd of 12 applicants."
-}
-
-// Response 200 (unassigned)
-{
-  "runId": 12,
-  "algorithm": "gale-shapley",
-  "destination": null,
-  "assignedRank": null,
-  "explanation": "Wish 1 refused: English score 620 below minimum 785. Wish 2 refused: capacity full, ranked 8th of 5 spots. Wishes 3-5 refused: GPA 2.1 below minimum 3.0."
+  "createdAt": "2025-11-01T10:00:00.000Z",
+  "requirements": [
+    { "criterion": "english_score", "minValue": 785 },
+    { "criterion": "gpa", "minValue": 3.0 }
+  ]
 }
 
 // Response 404
-{ "error": "no allocation results yet" }
+{ "error": "Destination not found" }
 ```
 
 ---
 
-## Admin: configurations (admin only)
+## Students (admin or owner)
 
-### GET /api/admin/configurations
+### GET /students
+
+Admin only. Lists all students.
+
+```json
+// Response 200
+[
+  { "id": 1, "email": "alice@school.edu", "role": "student", "firstName": "Alice", "lastName": "Durand" }
+]
+```
+
+### GET /students/:id/profile
+
+Owner or admin. Returns student profile with criteria.
+
+```json
+// Response 200
+{
+  "id": 1,
+  "email": "alice@school.edu",
+  "firstName": "Alice",
+  "lastName": "Durand",
+  "profile": { "userId": 1, "gpa": 3.5, "englishScore": 850, "englishTest": "toeic", "studentLifeScore": 15 },
+  "criteria": [
+    { "criterion": "gpa", "value": 3.5 },
+    { "criterion": "english_score", "value": 850 }
+  ]
+}
+
+// Response 404
+{ "error": "Student not found" }
+```
+
+### GET /students/:id/wishes
+
+Owner or admin. Returns student wishes with destination info.
+
+```json
+// Response 200
+[
+  { "rank": 1, "destinationId": 3, "destination": { "name": "ETH Zurich", "country": "Switzerland" } },
+  { "rank": 2, "destinationId": 7, "destination": { "name": "University of Tokyo", "country": "Japan" } }
+]
+```
+
+### PUT /students/:id/wishes
+
+Owner or admin. Replaces all wishes. Must be 1-5 items.
+
+```json
+// Request
+{ "wishes": [{ "destinationId": 3, "rank": 1 }, { "destinationId": 7, "rank": 2 }] }
+
+// Response 200
+{ "message": "Wishes updated" }
+
+// Response 400
+{ "error": "Wishes must be an array of 1 to 5 items" }
+{ "error": "Each wish needs a valid destinationId and rank (1-5)" }
+```
+
+### GET /students/:id/results
+
+Owner or admin. Returns allocation results for this student.
+
+```json
+// Response 200
+[
+  {
+    "destinationId": 3,
+    "destination": { "name": "ETH Zurich", "country": "Switzerland" },
+    "assignedRank": 1,
+    "explanation": "Assigned to wish 1: met all requirements."
+  }
+]
+```
+
+---
+
+## Configurations (admin only)
+
+### GET /configurations
 
 ```json
 // Response 200
@@ -161,19 +214,18 @@ Returns the student's latest allocation result if one exists.
   {
     "id": 1,
     "name": "Default 2025",
-    "createdBy": 2,
-    "criteria": {
-      "gpa": { "weight": 0.4, "min": 2.0 },
-      "english_score": { "weight": 0.35, "min": 600 },
-      "student_life_score": { "weight": 0.25, "min": 8 }
-    },
+    "criteria": { "gpa": { "weight": 0.4, "min": 2.0 }, "english_score": { "weight": 0.35, "min": 600 } },
     "tieBreaker": "random",
-    "createdAt": "2025-11-01T10:00:00Z"
+    "createdAt": "2025-11-01T10:00:00.000Z"
   }
 ]
 ```
 
-### POST /api/admin/configurations
+### GET /configurations/:id
+
+Full configuration detail (same shape as list items plus `createdBy`).
+
+### POST /configurations
 
 ```json
 // Request
@@ -189,61 +241,82 @@ Returns the student's latest allocation result if one exists.
 }
 
 // Response 201
-{ "id": 2, "name": "With motivation" }
+{ "id": 2, "name": "With motivation", "criteria": {...}, "tieBreaker": "random", "createdBy": 1, "createdAt": "..." }
 
 // Response 400
-{ "error": "weights must sum to 1" }
+{ "error": "Name is required" }
+{ "error": "Criteria object is required" }
 ```
 
-### GET /api/admin/configurations/:id
+### PUT /configurations/:id
 
-Full configuration detail (same shape as list items).
-
----
-
-## Admin: criteria management (admin only)
-
-### GET /api/admin/criteria
-
-Lists all criterion names currently in use.
+Same request body as POST. Returns the updated configuration.
 
 ```json
 // Response 200
-["gpa", "english_score", "student_life_score", "motivation_score"]
-```
+{ "id": 2, "name": "Updated name", "criteria": {...}, "tieBreaker": "random", "createdBy": 1, "createdAt": "..." }
 
-### POST /api/admin/criteria/:name/values
-
-Bulk-set student values for a criterion.
-
-```json
-// Request
-[
-  { "userId": 1, "value": 14.5 },
-  { "userId": 2, "value": 17.0 }
-]
-
-// Response 200
-{ "message": "2 values saved for motivation_score" }
+// Response 404
+{ "error": "Configuration not found" }
 ```
 
 ---
 
-## Admin: allocation (admin only)
+## Allocations (admin only)
 
-### POST /api/admin/allocations
+### POST /allocations
 
-Launch a simulation run.
+Launch an allocation run.
 
 ```json
 // Request
 { "configurationId": 1, "algorithm": "gale-shapley", "seed": "abc123" }
 
 // Response 201
-{ "runId": 12, "status": "running" }
+{
+  "runId": 12,
+  "algorithm": "gale-shapley",
+  "seed": "abc123",
+  "studentCount": 1000,
+  "durationMs": 3200,
+  "results": [
+    { "userId": 1, "destinationId": 3, "assignedRank": 1, "explanation": "Assigned to wish 1." },
+    { "userId": 2, "destinationId": null, "assignedRank": null, "explanation": "No wishes matched." }
+  ]
+}
+
+// Response 400
+{ "error": "configurationId is required" }
+{ "error": "algorithm must be gale-shapley or greedy" }
+{ "error": "seed is required" }
+
+// Response 404
+{ "error": "Configuration not found" }
 ```
 
-### GET /api/admin/allocations/:runId
+### GET /allocations
+
+List all past runs.
+
+```json
+// Response 200
+[
+  {
+    "id": 12,
+    "configurationId": 1,
+    "algorithm": "gale-shapley",
+    "seed": "abc123",
+    "studentCount": 1000,
+    "startedAt": "2025-11-18T14:00:00.000Z",
+    "finishedAt": "2025-11-18T14:00:03.000Z",
+    "status": "completed"
+  }
+]
+```
+
+### GET /allocations/:id
+
+Returns a run with its full results.
 
 ```json
 // Response 200
@@ -253,43 +326,65 @@ Launch a simulation run.
   "algorithm": "gale-shapley",
   "seed": "abc123",
   "studentCount": 1000,
+  "startedAt": "2025-11-18T14:00:00.000Z",
+  "finishedAt": "2025-11-18T14:00:03.000Z",
   "status": "completed",
-  "startedAt": "2025-11-18T14:00:00Z",
-  "finishedAt": "2025-11-18T14:00:03Z",
   "results": [
-    {
-      "userId": 1,
-      "destinationId": 3,
-      "assignedRank": 1,
-      "explanation": "Assigned to wish 1: met all requirements, ranked 2nd of 12 applicants."
-    },
-    {
-      "userId": 2,
-      "destinationId": null,
-      "assignedRank": null,
-      "explanation": "Wish 1 refused: English score 620 below minimum 785."
-    }
-  ],
-  "metrics": {
-    "firstChoiceRate": 0.42,
-    "unassignedRate": 0.08,
-    "averageRank": 2.1,
-    "blockingPairs": 0,
-    "durationMs": 3200
-  }
+    { "userId": 1, "destinationId": 3, "destination": { "name": "ETH Zurich" }, "assignedRank": 1, "explanation": "..." }
+  ]
 }
+
+// Response 404
+{ "error": "Allocation run not found" }
 ```
 
-### GET /api/admin/allocations
+### POST /allocations/:id/replay
 
-List all past runs (without full results, just summary + metrics).
+Replay a previous run with the same config, algorithm, and seed.
+
+```json
+// Response 201
+{ "runId": 13, "algorithm": "gale-shapley", "seed": "abc123", "studentCount": 1000, "durationMs": 3100, "results": [...] }
+
+// Response 404
+{ "error": "Original run not found" }
+```
+
+---
+
+## Health
+
+### GET /health
+
+```json
+// Response 200
+{ "status": "ok" }
+```
+
+---
+
+## Error handling
+
+All unmatched routes return:
+
+```json
+// Response 404
+{ "error": "Route not found" }
+```
+
+Unexpected server errors return:
+
+```json
+// Response 500
+{ "error": "Internal server error" }
+```
 
 ---
 
 ## Shared conventions
 
-- Dates: ISO 8601 with timezone (`2025-11-18T14:00:00Z`)
+- Dates: ISO 8601 with timezone (`2025-11-18T14:00:00.000Z`)
 - IDs: integers
 - Request bodies: JSON with `Content-Type: application/json`
 - Pagination: not needed initially (< 1000 students, 50 destinations)
-- camelCase in JSON responses, snake_case in the database
+- camelCase in JSON responses (Prisma handles the mapping from snake_case DB columns)
