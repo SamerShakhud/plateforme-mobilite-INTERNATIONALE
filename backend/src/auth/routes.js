@@ -1,5 +1,5 @@
 import { Router } from "express";
-import pool from "../db.js";
+import prisma from "../db.js";
 import { hashPassword, comparePassword } from "./passwords.js";
 import { isValidEmail, isNonEmptyString } from "../validation.js";
 
@@ -21,18 +21,22 @@ router.post("/register", async (req, res) => {
   const userRole = role === "admin" ? "admin" : "student";
 
   try {
-    const existing = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
-    if (existing.rows.length > 0) {
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) {
       return res.status(409).json({ error: "Email already in use" });
     }
 
     const hashed = await hashPassword(password);
-    const result = await pool.query(
-      "INSERT INTO users (email, password, role, first_name, last_name) VALUES ($1, $2, $3, $4, $5) RETURNING id, email, role, first_name, last_name",
-      [email, hashed, userRole, firstName, lastName],
-    );
+    const user = await prisma.user.create({
+      data: {
+        email,
+        password: hashed,
+        role: userRole,
+        firstName,
+        lastName,
+      },
+    });
 
-    const user = result.rows[0];
     req.session.user = {
       id: user.id,
       email: user.email,
@@ -43,8 +47,8 @@ router.post("/register", async (req, res) => {
       id: user.id,
       email: user.email,
       role: user.role,
-      firstName: user.first_name,
-      lastName: user.last_name,
+      firstName: user.firstName,
+      lastName: user.lastName,
     });
   } catch {
     res.status(500).json({ error: "Server error" });
@@ -59,16 +63,12 @@ router.post("/login", async (req, res) => {
   }
 
   try {
-    const result = await pool.query(
-      "SELECT id, email, password, role, first_name, last_name FROM users WHERE email = $1",
-      [email],
-    );
+    const user = await prisma.user.findUnique({ where: { email } });
 
-    if (result.rows.length === 0) {
+    if (!user) {
       return res.status(401).json({ error: "Invalid email or password" });
     }
 
-    const user = result.rows[0];
     const match = await comparePassword(password, user.password);
 
     if (!match) {
@@ -85,8 +85,8 @@ router.post("/login", async (req, res) => {
       id: user.id,
       email: user.email,
       role: user.role,
-      firstName: user.first_name,
-      lastName: user.last_name,
+      firstName: user.firstName,
+      lastName: user.lastName,
     });
   } catch {
     res.status(500).json({ error: "Server error" });
