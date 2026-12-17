@@ -1,7 +1,5 @@
-import pg from "pg";
+import { PrismaClient } from "@prisma/client";
 
-const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+const prisma = new PrismaClient();
 
-export default pool;
+export default prisma;
