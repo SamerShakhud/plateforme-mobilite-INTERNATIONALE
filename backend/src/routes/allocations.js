@@ -1,5 +1,5 @@
 import { Router } from "express";
-import pool from "../db.js";
+import prisma from "../db.js";
 import { requireAdmin } from "../auth/middleware.js";
 import { isNonEmptyString } from "../validation.js";
 import { runGaleShapley } from "../engine/gale-shapley.js";
@@ -7,78 +7,59 @@ import { runGaleShapley } from "../engine/gale-shapley.js";
 const router = Router();
 
 async function loadStudents() {
-  const users = await pool.query("SELECT id FROM users WHERE role = 'student'");
+  const users = await prisma.user.findMany({
+    where: { role: "student" },
+    select: {
+      id: true,
+      criteria: { select: { criterion: true, value: true } },
+      wishes: { select: { destinationId: true, rank: true }, orderBy: { rank: "asc" } },
+    },
+  });
 
-  const students = [];
-  for (const user of users.rows) {
-    const criteria = await pool.query(
-      "SELECT criterion, value FROM student_criteria WHERE user_id = $1",
-      [user.id],
-    );
-    const wishes = await pool.query(
-      "SELECT destination_id, rank FROM wishes WHERE user_id = $1 ORDER BY rank",
-      [user.id],
-    );
-
+  return users.map((u) => {
     const criteriaObj = {};
-    for (const c of criteria.rows) {
+    for (const c of u.criteria) {
       criteriaObj[c.criterion] = parseFloat(c.value);
     }
-
-    students.push({
-      id: user.id,
+    return {
+      id: u.id,
       criteria: criteriaObj,
-      wishes: wishes.rows.map((w) => ({
-        destinationId: w.destination_id,
-        rank: w.rank,
-      })),
-    });
-  }
-  return students;
+      wishes: u.wishes.map((w) => ({ destinationId: w.destinationId, rank: w.rank })),
+    };
+  });
 }
 
 async function loadDestinations() {
-  const dests = await pool.query("SELECT id, name, capacity FROM destinations");
+  const dests = await prisma.destination.findMany({
+    select: {
+      id: true,
+      name: true,
+      capacity: true,
+      requirements: { select: { criterion: true, minValue: true } },
+    },
+  });
 
-  const destinations = [];
-  for (const dest of dests.rows) {
-    const reqs = await pool.query(
-      "SELECT criterion, min_value FROM destination_requirements WHERE destination_id = $1",
-      [dest.id],
-    );
-
+  return dests.map((d) => {
     const requirements = {};
-    for (const r of reqs.rows) {
-      requirements[r.criterion] = parseFloat(r.min_value);
+    for (const r of d.requirements) {
+      requirements[r.criterion] = parseFloat(r.minValue);
     }
-
-    destinations.push({
-      id: dest.id,
-      name: dest.name,
-      capacity: dest.capacity,
-      requirements,
-    });
-  }
-  return destinations;
+    return { id: d.id, name: d.name, capacity: d.capacity, requirements };
+  });
 }
 
 async function runAllocation(configurationId, algorithm, seed) {
-  const configResult = await pool.query("SELECT * FROM configurations WHERE id = $1", [
-    configurationId,
-  ]);
-  if (configResult.rows.length === 0) {
+  const config = await prisma.configuration.findUnique({ where: { id: configurationId } });
+  if (!config) {
     return { error: "Configuration not found", status: 404 };
   }
-  const config = configResult.rows[0];
 
   const students = await loadStudents();
   const destinations = await loadDestinations();
 
-  const run = await pool.query(
-    "INSERT INTO allocation_runs (configuration_id, algorithm, seed, student_count) VALUES ($1, $2, $3, $4) RETURNING *",
-    [configurationId, algorithm, seed, students.length],
-  );
-  const runId = run.rows[0].id;
+  const run = await prisma.allocationRun.create({
+    data: { configurationId, algorithm, seed, studentCount: students.length },
+  });
 
   let output;
   if (algorithm === "gale-shapley") {
@@ -88,19 +69,24 @@ async function runAllocation(configurationId, algorithm, seed) {
   }
 
   for (const result of output.results) {
-    await pool.query(
-      "INSERT INTO allocation_results (run_id, user_id, destination_id, assigned_rank, explanation) VALUES ($1, $2, $3, $4, $5)",
-      [runId, result.userId, result.destinationId, result.assignedRank, result.explanation],
-    );
+    await prisma.allocationResult.create({
+      data: {
+        runId: run.id,
+        userId: result.userId,
+        destinationId: result.destinationId,
+        assignedRank: result.assignedRank,
+        explanation: result.explanation,
+      },
+    });
   }
 
-  await pool.query(
-    "UPDATE allocation_runs SET status = 'completed', finished_at = now() WHERE id = $1",
-    [runId],
-  );
+  await prisma.allocationRun.update({
+    where: { id: run.id },
+    data: { status: "completed", finishedAt: new Date() },
+  });
 
   return {
-    runId,
+    runId: run.id,
     algorithm,
     seed,
     studentCount: output.studentCount,
@@ -135,47 +121,52 @@ router.post("/", requireAdmin, async (req, res) => {
 
 router.get("/", requireAdmin, async (req, res) => {
   try {
-    const result = await pool.query(
-      "SELECT id, configuration_id, algorithm, seed, student_count, started_at, finished_at, status FROM allocation_runs ORDER BY started_at DESC",
-    );
-    res.json(result.rows);
+    const runs = await prisma.allocationRun.findMany({
+      orderBy: { startedAt: "desc" },
+    });
+    res.json(runs);
   } catch {
     res.status(500).json({ error: "Server error" });
   }
 });
 
 router.get("/:id", requireAdmin, async (req, res) => {
-  const { id } = req.params;
+  const id = parseInt(req.params.id, 10);
   try {
-    const run = await pool.query("SELECT * FROM allocation_runs WHERE id = $1", [id]);
-    if (run.rows.length === 0) {
+    const run = await prisma.allocationRun.findUnique({
+      where: { id },
+      include: {
+        results: {
+          select: {
+            userId: true,
+            destinationId: true,
+            destination: { select: { name: true } },
+            assignedRank: true,
+            explanation: true,
+          },
+        },
+      },
+    });
+
+    if (!run) {
       return res.status(404).json({ error: "Allocation run not found" });
     }
 
-    const results = await pool.query(
-      "SELECT ar.user_id, ar.destination_id, d.name AS destination_name, ar.assigned_rank, ar.explanation FROM allocation_results ar LEFT JOIN destinations d ON d.id = ar.destination_id WHERE ar.run_id = $1",
-      [id],
-    );
-
-    res.json({
-      ...run.rows[0],
-      results: results.rows,
-    });
+    res.json(run);
   } catch {
     res.status(500).json({ error: "Server error" });
   }
 });
 
 router.post("/:id/replay", requireAdmin, async (req, res) => {
-  const { id } = req.params;
+  const id = parseInt(req.params.id, 10);
   try {
-    const original = await pool.query("SELECT * FROM allocation_runs WHERE id = $1", [id]);
-    if (original.rows.length === 0) {
+    const original = await prisma.allocationRun.findUnique({ where: { id } });
+    if (!original) {
       return res.status(404).json({ error: "Original run not found" });
     }
 
-    const prev = original.rows[0];
-    const result = await runAllocation(prev.configuration_id, prev.algorithm, prev.seed);
+    const result = await runAllocation(original.configurationId, original.algorithm, original.seed);
     if (result.error) {
       return res.status(result.status).json({ error: result.error });
     }

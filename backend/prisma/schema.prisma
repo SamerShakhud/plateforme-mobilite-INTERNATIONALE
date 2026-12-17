@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Destination {
+  id              Int      @id @default(autoincrement())
+  name            String
+  country         String
+  continent       String
+  city            String
+  language        String
+  costOfLivingEur Decimal? @map("cost_of_living_eur") @db.Decimal(8, 2)
+  capacity        Int
+  photoUrl        String?  @map("photo_url")
+  photoCredit     String?  @map("photo_credit")
+  description     String?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  requirements      DestinationRequirement[]
+  wishes            Wish[]
+  allocationResults AllocationResult[]
+
+  @@map("destinations")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  role      String
+  firstName String   @map("first_name")
+  lastName  String   @map("last_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  profile           StudentProfile?
+  criteria          StudentCriterion[]
+  wishes            Wish[]
+  configurations    Configuration[]
+  allocationResults AllocationResult[]
+
+  @@map("users")
+}
+
+model StudentProfile {
+  userId           Int     @id @map("user_id")
+  gpa              Decimal @db.Decimal(4, 2)
+  englishScore     Decimal @map("english_score") @db.Decimal(6, 2)
+  englishTest      String  @map("english_test")
+  studentLifeScore Decimal @map("student_life_score") @db.Decimal(4, 2)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("student_profiles")
+}
+
+model StudentCriterion {
+  id        Int     @id @default(autoincrement())
+  userId    Int     @map("user_id")
+  criterion String
+  value     Decimal @db.Decimal(10, 2)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, criterion])
+  @@map("student_criteria")
+}
+
+model DestinationRequirement {
+  id            Int     @id @default(autoincrement())
+  destinationId Int     @map("destination_id")
+  criterion     String
+  minValue      Decimal @map("min_value") @db.Decimal(10, 2)
+
+  destination Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+
+  @@unique([destinationId, criterion])
+  @@map("destination_requirements")
+}
+
+model Wish {
+  id            Int @id @default(autoincrement())
+  userId        Int @map("user_id")
+  destinationId Int @map("destination_id")
+  rank          Int
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  destination Destination @relation(fields: [destinationId], references: [id])
+
+  @@unique([userId, rank])
+  @@unique([userId, destinationId])
+  @@map("wishes")
+}
+
+model Configuration {
+  id         Int      @id @default(autoincrement())
+  name       String
+  createdBy  Int      @map("created_by")
+  criteria   Json
+  tieBreaker String   @default("random") @map("tie_breaker")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  creator User            @relation(fields: [createdBy], references: [id])
+  runs    AllocationRun[]
+
+  @@map("configurations")
+}
+
+model AllocationRun {
+  id              Int       @id @default(autoincrement())
+  configurationId Int       @map("configuration_id")
+  algorithm       String
+  seed            String
+  studentCount    Int       @map("student_count")
+  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz()
+  finishedAt      DateTime? @map("finished_at") @db.Timestamptz()
+  status          String    @default("running")
+
+  configuration Configuration      @relation(fields: [configurationId], references: [id])
+  results       AllocationResult[]
+
+  @@map("allocation_runs")
+}
+
+model AllocationResult {
+  id            Int    @id @default(autoincrement())
+  runId         Int    @map("run_id")
+  userId        Int    @map("user_id")
+  destinationId Int?   @map("destination_id")
+  assignedRank  Int?   @map("assigned_rank")
+  explanation   String
+
+  run         AllocationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id])
+  destination Destination?  @relation(fields: [destinationId], references: [id])
+
+  @@unique([runId, userId])
+  @@map("allocation_results")
+}

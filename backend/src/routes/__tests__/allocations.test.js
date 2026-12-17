@@ -1,8 +1,20 @@
 import { jest } from "@jest/globals";
 
-const mockQuery = jest.fn();
+const mockPrisma = {
+  configuration: { findUnique: jest.fn() },
+  user: { findMany: jest.fn() },
+  destination: { findMany: jest.fn() },
+  allocationRun: {
+    create: jest.fn(),
+    findMany: jest.fn(),
+    findUnique: jest.fn(),
+    update: jest.fn(),
+  },
+  allocationResult: { create: jest.fn() },
+};
+
 jest.unstable_mockModule("../../db.js", () => ({
-  default: { query: mockQuery },
+  default: mockPrisma,
 }));
 
 const { default: router } = await import("../allocations.js");
@@ -58,7 +70,7 @@ describe("POST /allocations", () => {
   });
 
   test("returns 404 for missing configuration", async () => {
-    mockQuery.mockResolvedValueOnce({ rows: [] });
+    mockPrisma.configuration.findUnique.mockResolvedValueOnce(null);
     const req = {
       body: { configurationId: 999, algorithm: "gale-shapley", seed: "abc" },
       session: { user: { id: 1, role: "admin" } },

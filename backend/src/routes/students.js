@@ -1,5 +1,5 @@
 import { Router } from "express";
-import pool from "../db.js";
+import prisma from "../db.js";
 import { requireAdmin, requireOwnerOrAdmin } from "../auth/middleware.js";
 import { isPositiveInt } from "../validation.js";
 
@@ -7,58 +7,62 @@ const router = Router();
 
 router.get("/", requireAdmin, async (req, res) => {
   try {
-    const result = await pool.query(
-      "SELECT id, email, role, first_name, last_name FROM users WHERE role = 'student' ORDER BY id",
-    );
-    res.json(result.rows);
+    const students = await prisma.user.findMany({
+      where: { role: "student" },
+      select: { id: true, email: true, role: true, firstName: true, lastName: true },
+      orderBy: { id: "asc" },
+    });
+    res.json(students);
   } catch {
     res.status(500).json({ error: "Server error" });
   }
 });
 
 router.get("/:id/profile", requireOwnerOrAdmin, async (req, res) => {
-  const { id } = req.params;
+  const id = parseInt(req.params.id, 10);
   try {
-    const user = await pool.query(
-      "SELECT id, email, first_name, last_name FROM users WHERE id = $1 AND role = 'student'",
-      [id],
-    );
-    if (user.rows.length === 0) {
+    const user = await prisma.user.findFirst({
+      where: { id, role: "student" },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        profile: true,
+        criteria: { select: { criterion: true, value: true } },
+      },
+    });
+
+    if (!user) {
       return res.status(404).json({ error: "Student not found" });
     }
 
-    const profile = await pool.query("SELECT * FROM student_profiles WHERE user_id = $1", [id]);
-
-    const criteria = await pool.query(
-      "SELECT criterion, value FROM student_criteria WHERE user_id = $1",
-      [id],
-    );
-
-    res.json({
-      ...user.rows[0],
-      profile: profile.rows[0] || null,
-      criteria: criteria.rows,
-    });
+    res.json(user);
   } catch {
     res.status(500).json({ error: "Server error" });
   }
 });
 
 router.get("/:id/wishes", requireOwnerOrAdmin, async (req, res) => {
-  const { id } = req.params;
+  const id = parseInt(req.params.id, 10);
   try {
-    const result = await pool.query(
-      "SELECT w.rank, w.destination_id, d.name, d.country FROM wishes w JOIN destinations d ON d.id = w.destination_id WHERE w.user_id = $1 ORDER BY w.rank",
-      [id],
-    );
-    res.json(result.rows);
+    const wishes = await prisma.wish.findMany({
+      where: { userId: id },
+      select: {
+        rank: true,
+        destinationId: true,
+        destination: { select: { name: true, country: true } },
+      },
+      orderBy: { rank: "asc" },
+    });
+    res.json(wishes);
   } catch {
     res.status(500).json({ error: "Server error" });
   }
 });
 
 router.put("/:id/wishes", requireOwnerOrAdmin, async (req, res) => {
-  const { id } = req.params;
+  const id = parseInt(req.params.id, 10);
   const { wishes } = req.body;
 
   if (!Array.isArray(wishes) || wishes.length === 0 || wishes.length > 5) {
@@ -74,14 +78,12 @@ router.put("/:id/wishes", requireOwnerOrAdmin, async (req, res) => {
   }
 
   try {
-    await pool.query("DELETE FROM wishes WHERE user_id = $1", [id]);
+    await prisma.wish.deleteMany({ where: { userId: id } });
 
     for (const wish of wishes) {
-      await pool.query("INSERT INTO wishes (user_id, destination_id, rank) VALUES ($1, $2, $3)", [
-        id,
-        wish.destinationId,
-        wish.rank,
-      ]);
+      await prisma.wish.create({
+        data: { userId: id, destinationId: wish.destinationId, rank: wish.rank },
+      });
     }
 
     res.json({ message: "Wishes updated" });
@@ -91,13 +93,18 @@ router.put("/:id/wishes", requireOwnerOrAdmin, async (req, res) => {
 });
 
 router.get("/:id/results", requireOwnerOrAdmin, async (req, res) => {
-  const { id } = req.params;
+  const id = parseInt(req.params.id, 10);
   try {
-    const result = await pool.query(
-      "SELECT ar.destination_id, d.name, d.country, ar.assigned_rank, ar.explanation FROM allocation_results ar LEFT JOIN destinations d ON d.id = ar.destination_id WHERE ar.user_id = $1",
-      [id],
-    );
-    res.json(result.rows);
+    const results = await prisma.allocationResult.findMany({
+      where: { userId: id },
+      select: {
+        destinationId: true,
+        destination: { select: { name: true, country: true } },
+        assignedRank: true,
+        explanation: true,
+      },
+    });
+    res.json(results);
   } catch {
     res.status(500).json({ error: "Server error" });
   }

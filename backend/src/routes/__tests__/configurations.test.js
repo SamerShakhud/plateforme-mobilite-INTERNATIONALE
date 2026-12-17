@@ -1,8 +1,16 @@
 import { jest } from "@jest/globals";
 
-const mockQuery = jest.fn();
+const mockPrisma = {
+  configuration: {
+    findMany: jest.fn(),
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+  },
+};
+
 jest.unstable_mockModule("../../db.js", () => ({
-  default: { query: mockQuery },
+  default: mockPrisma,
 }));
 
 const { default: router } = await import("../configurations.js");
@@ -42,8 +50,11 @@ describe("POST /configurations", () => {
   });
 
   test("accepts valid input", async () => {
-    mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 1, name: "test", criteria: {}, tie_breaker: "random" }],
+    mockPrisma.configuration.create.mockResolvedValueOnce({
+      id: 1,
+      name: "test",
+      criteria: { gpa: { weight: 1 } },
+      tieBreaker: "random",
     });
     const req = {
       body: { name: "test", criteria: { gpa: { weight: 1 } } },
