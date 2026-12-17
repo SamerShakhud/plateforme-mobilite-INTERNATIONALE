@@ -4,6 +4,7 @@ import authRoutes from "./src/auth/routes.js";
 import studentRoutes from "./src/routes/students.js";
 import destinationRoutes from "./src/routes/destinations.js";
 import configRoutes from "./src/routes/configurations.js";
+import allocationRoutes from "./src/routes/allocations.js";
 
 const app = express();
 const port = 3000;
@@ -27,6 +28,7 @@ app.use("/auth", authRoutes);
 app.use("/students", studentRoutes);
 app.use("/destinations", destinationRoutes);
 app.use("/configurations", configRoutes);
+app.use("/allocations", allocationRoutes);
 
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
